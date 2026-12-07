@@ -16,3 +16,7 @@ exclude:
   - runs/
   - .venv/
   - .pytest_cache/
+  - .specify/
+  - .claude/
+  - .agents/
+  - .gemini/

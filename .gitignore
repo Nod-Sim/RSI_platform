@@ -10,3 +10,5 @@ build/
 runs/
 data/
 .DS_Store
+.claude/settings.local.json
+.gemini/oauth_creds.json

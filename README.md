@@ -112,3 +112,11 @@ rsi-ab eval     configs/simgym_v2_traffic_grounded.yaml
 ```bash
 pytest -q
 ```
+
+## Spec-Driven Development (`github/spec-kit`)
+
+This repository is initialized with [GitHub Spec Kit](https://github.com/github/spec-kit) for **Claude Code** (`.claude/skills/`), **Antigravity** (`.agents/skills/`), and **Gemini CLI** (`.gemini/commands/`), plus the bundled `bug` triage extension.
+
+- Project principles and non-negotiable guardrails live in [`.specify/memory/constitution.md`](.specify/memory/constitution.md).
+- Feature workflow: `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement` → `/speckit-converge`.
+- Bug-fixing workflow: `/speckit-bug-assess` → `/speckit-bug-fix` → `/speckit-bug-test`.
