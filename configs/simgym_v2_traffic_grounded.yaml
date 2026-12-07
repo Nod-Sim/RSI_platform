@@ -1,0 +1,55 @@
+# Full 6-stage traffic-grounded SimGym v2 (May 2026) preset.
+# Swap segmentation.method between: kmeans | gmm | agglomerative | rules
+# Swap population.paper_version between: v2_may | v1_feb
+name: "simgym-v2-traffic-grounded"
+seed: 42
+output_dir: "runs/simgym_v2"
+
+target:
+  shop_id: "my-store"
+  shop_name: "My E-Commerce Store"
+  industry: "Retail"
+  control_url: "http://localhost:4110"
+  treatment_url: "http://localhost:4111"
+
+population:
+  mode: "traffic_grounded"
+  paper_version: "v2_may"
+  n_agents: 300
+  sessions_path: "data/sessions.csv"
+  events_path: "data/events.csv"
+  llm_profile: "persona_llm"
+  llm_cache_dir: "runs/simgym_v2/persona_cache"
+  segmentation:
+    method: "kmeans"              # kmeans | gmm | agglomerative | rules
+    k: 5
+    scaling: "zscore"             # zscore | robust | log1p_zscore | none
+    exclude_cohorts: ["immediate_bouncers"]
+
+simulation:
+  runner: "structured_loop"
+  llm_profile: "shopper_vlm"
+  perception: "multimodal"
+  memory: "episodic_full"
+  trials: 2
+  concurrency: 8
+  max_steps: 30
+  time_limit_s: 300
+  loop_repeats: 3
+  resume: true
+
+llm_profiles:
+  persona_llm:
+    backend: "litellm"
+    model: "gemini/gemini-2.5-pro"
+    budget_usd: 3.0
+  shopper_vlm:
+    backend: "google_genai"
+    model: "gemini-2.5-flash"
+    auth_mode: "api_key"
+    budget_usd: 10.0
+
+evaluation:
+  mode: "single_ab"
+  bootstrap_resamples: 10000
+  write_report_md: true

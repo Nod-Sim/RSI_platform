@@ -7,3 +7,12 @@ kramdown:
   hard_wrap: false
 exclude:
   - README.md
+  - pyproject.toml
+  - uv.lock
+  - src/
+  - configs/
+  - docs/
+  - tests/
+  - runs/
+  - .venv/
+  - .pytest_cache/

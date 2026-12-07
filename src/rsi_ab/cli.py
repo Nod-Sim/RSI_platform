@@ -1,0 +1,101 @@
+"""CLI entry point for `rsi-ab`."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from .browser import DemoStorePair
+from .config import (
+    ColdStartConfig,
+    ExperimentConfig,
+    LLMProfileConfig,
+    PopulationConfig,
+    SimulationConfig,
+    StoreTargetConfig,
+    load_config,
+)
+from .orchestrator import run_evaluation_stage, run_experiment, run_personas_stage, run_simulation_stage
+
+
+def _cmd_demo_run(args: argparse.Namespace) -> None:
+    """Zero-cost end-to-end smoke test against the built-in 2-arm demo store."""
+    with DemoStorePair() as pair:
+        cfg = ExperimentConfig(
+            name="demo_smoke",
+            seed=args.seed,
+            output_dir=args.out,
+            target=StoreTargetConfig(
+                shop_id="demo-apparel",
+                shop_name="Demo Apparel Store",
+                industry="Apparel",
+                control_url=pair.control_url,
+                treatment_url=pair.treatment_url,
+            ),
+            population=PopulationConfig(
+                mode="cold_start",
+                n_agents=args.agents,
+                cold_start=ColdStartConfig(include_apparel_sizes=True),
+            ),
+            simulation=SimulationConfig(
+                runner="structured_loop",
+                llm_profile="shopper",
+                perception="text",
+                trials=1,
+                concurrency=min(4, args.agents),
+                max_steps=8,
+            ),
+            llm_profiles={"shopper": LLMProfileConfig(backend="mock", model="mock")},
+        )
+        stats = run_experiment(cfg)
+    print(json.dumps(stats, indent=2))
+    print(f"\nReport written to: {Path(args.out) / 'REPORT.md'}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="rsi-ab",
+        description="Config-driven e-commerce A/B testing harness with traffic-grounded browser agents.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    for cmd_name, help_text in (
+        ("run", "Run full pipeline (Stages 1-8) from a YAML config"),
+        ("personas", "Run Stages 1-6 only (segmentation + persona/intent generation)"),
+        ("simulate", "Run Stage 7 only (live-browser control vs treatment simulation)"),
+        ("eval", "Run Stage 8 only (paired stats + REPORT.md)"),
+        ("validate", "Validate a YAML experiment config without running"),
+    ):
+        p = sub.add_parser(cmd_name, help=help_text)
+        p.add_argument("config", help="Path to experiment YAML file")
+
+    p_demo = sub.add_parser("demo-run", help="Run a free zero-spend end-to-end demo on the built-in 2-arm store")
+    p_demo.add_argument("--agents", type=int, default=6)
+    p_demo.add_argument("--out", default="runs/demo_smoke")
+    p_demo.add_argument("--seed", type=int, default=42)
+
+    args = parser.parse_args()
+    if args.command == "demo-run":
+        _cmd_demo_run(args)
+        return
+
+    cfg = load_config(args.config)
+    if args.command == "validate":
+        print(cfg.model_dump_json(indent=2))
+    elif args.command == "personas":
+        agents = run_personas_stage(cfg)
+        print(f"Built {len(agents)} agents -> {Path(cfg.output_dir) / 'population.json'}")
+    elif args.command == "simulate":
+        rows = run_simulation_stage(cfg)
+        print(f"Completed {len(rows)} sessions -> {Path(cfg.output_dir) / 'sessions.jsonl'}")
+    elif args.command == "eval":
+        stats = run_evaluation_stage(cfg)
+        print(json.dumps(stats, indent=2))
+    elif args.command == "run":
+        stats = run_experiment(cfg)
+        print(json.dumps(stats, indent=2))
+
+
+if __name__ == "__main__":
+    main()
