@@ -1,0 +1,9 @@
+title: Persona-RSI
+description: Automated search over LLM persona simulators for A/B testing
+theme: minima
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+exclude:
+  - README.md
