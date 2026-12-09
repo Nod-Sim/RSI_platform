@@ -1,0 +1,1 @@
+../../../.specify/extensions/rsi-ab/.specify-dev/agent-commands/claude/speckit-rsi-ab-init/SKILL.md

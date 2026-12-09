@@ -1,0 +1,45 @@
+# Shopify SimGym Experiment 1 (Memory Ablation) — Baseline: WITH Episodic Memory.
+# Paired against configs/exp1_memory_without.yaml (identical agents, seed, arms, model; only memory differs).
+name: "exp1-memory-with"
+seed: 42
+output_dir: "runs/exp1_memory_with"
+
+target:
+  shop_id: "harbor-and-pine"
+  shop_name: "Harbor & Pine"
+  industry: "Apparel"
+  control_url: "http://localhost:4140"
+  treatment_url: "http://localhost:4152"
+
+population:
+  mode: "cold_start"
+  paper_version: "v2_may"
+  n_agents: 20
+  cold_start:
+    categories: ["hoodies and sweatshirts", "t-shirts", "jeans", "joggers or sweatpants", "jackets"]
+    include_apparel_sizes: true
+
+simulation:
+  runner: "structured_loop"
+  llm_profile: "claude_haiku_oauth"
+  perception: "text"
+  memory: "episodic_full"
+  trials: 2
+  concurrency: 6
+  max_steps: 15
+  time_limit_s: 240
+  loop_repeats: 3
+  resume: true
+
+llm_profiles:
+  claude_haiku_oauth:
+    backend: "claude_sdk"
+    model: "claude-haiku-5-5"
+    auth_mode: "oauth_subscription"
+    effort: "low"
+    budget_usd: 0.0
+
+evaluation:
+  mode: "single_ab"
+  bootstrap_resamples: 10000
+  write_report_md: true

@@ -16,6 +16,7 @@ from .config import (
     StoreTargetConfig,
     load_config,
 )
+from .evaluation import evaluate_gate, render_gate_md
 from .orchestrator import run_evaluation_stage, run_experiment, run_personas_stage, run_simulation_stage
 
 
@@ -75,9 +76,31 @@ def main() -> None:
     p_demo.add_argument("--out", default="runs/demo_smoke")
     p_demo.add_argument("--seed", type=int, default=42)
 
+    p_gate = sub.add_parser("gate", help="Score a completed run as a Spec Kit behavioral convergence gate")
+    p_gate.add_argument("run_dir", help="Path to a run directory containing sessions.jsonl")
+    p_gate.add_argument("--min-pairs", type=int, default=60)
+    p_gate.add_argument("--human-shifts", default=None, help="Optional human_shifts.csv for multi-shop alignment")
+    p_gate.add_argument("--target-cohort", default=None, help="Optional cohort filter for multi-shop alignment")
+    p_gate.add_argument("--md-out", default=None, help="Optional path to write Markdown gate report")
+    p_gate.add_argument("--seed", type=int, default=0)
+
     args = parser.parse_args()
     if args.command == "demo-run":
         _cmd_demo_run(args)
+        return
+    if args.command == "gate":
+        gate = evaluate_gate(
+            args.run_dir,
+            min_pairs=args.min_pairs,
+            human_shifts_path=args.human_shifts,
+            target_cohort=args.target_cohort,
+            seed=args.seed,
+        )
+        if args.md_out:
+            out_md = Path(args.md_out)
+            out_md.parent.mkdir(parents=True, exist_ok=True)
+            out_md.write_text(render_gate_md(gate), encoding="utf-8")
+        print(json.dumps(gate, indent=2))
         return
 
     cfg = load_config(args.config)

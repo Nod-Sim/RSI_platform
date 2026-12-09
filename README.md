@@ -113,9 +113,24 @@ rsi-ab eval     configs/simgym_v2_traffic_grounded.yaml
 pytest -q
 ```
 
+## Spec Kit Extension (`extensions/rsi-ab`)
+
+`rsi-ab` ships as an installable [GitHub Spec Kit](https://github.com/github/spec-kit) extension (`extensions/rsi-ab/`) that adds a **behavioral A/B verification gate** directly to Spec-Driven Development across Claude Code, Antigravity, Gemini CLI, Copilot, and Cursor:
+
+```bash
+specify extension add --dev ./extensions/rsi-ab
+```
+
+Commands added to your coding agent:
+- **`/speckit.rsi-ab.init`** — Generates `.specify/experiments/<slug>/hypothesis.md` and a validated `experiment.yaml` from your feature spec.
+- **`/speckit.rsi-ab.run`** — Runs paired Control vs. Treatment live-browser simulations via `rsi-ab`.
+- **`/speckit.rsi-ab.gate`** — Runs `rsi-ab gate`, reports Shopify SimGym metrics (`ΔA2C`, `Bayesian P(B > A)`, `Between-Trial Sign Agreement & r`, `Goal Reached / Timeout / Loop`), extracts UX findings from discordant shopper traces, and emits a `ship | iterate | rollback | underpowered | error` verdict for `/speckit-converge`.
+
+Optional lifecycle hooks: `after_implement` (scaffold an A/B simulation after building a UI change) and `before_converge` (run the behavioral gate before closing the feature).
+
 ## Spec-Driven Development (`github/spec-kit`)
 
-This repository is initialized with [GitHub Spec Kit](https://github.com/github/spec-kit) for **Claude Code** (`.claude/skills/`), **Antigravity** (`.agents/skills/`), and **Gemini CLI** (`.gemini/commands/`), plus the bundled `bug` triage extension.
+This repository is initialized with [GitHub Spec Kit](https://github.com/github/spec-kit) for **Claude Code** (`.claude/skills/`), **Antigravity** (`.agents/skills/`), and **Gemini CLI** (`.gemini/commands/`), plus the bundled `bug` triage extension and our own `rsi-ab` extension.
 
 - Project principles and non-negotiable guardrails live in [`.specify/memory/constitution.md`](.specify/memory/constitution.md).
 - Feature workflow: `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement` → `/speckit-converge`.

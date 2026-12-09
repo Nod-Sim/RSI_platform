@@ -1,5 +1,28 @@
 installed:
 - bug
+- rsi-ab
 settings:
   auto_execute_hooks: true
-hooks: {}
+hooks:
+  after_implement:
+  - extension: rsi-ab
+    command: speckit.rsi-ab.init
+    enabled: true
+    optional: true
+    priority: 10
+    prompt: Create a simulated A/B experiment spec to behaviorally verify this UI
+      change before shipping?
+    description: Scaffold a paired Control vs. Treatment rsi-ab experiment from the
+      implemented feature spec
+    condition: null
+  before_converge:
+  - extension: rsi-ab
+    command: speckit.rsi-ab.gate
+    enabled: true
+    optional: true
+    priority: 10
+    prompt: Evaluate simulated A/B results as a behavioral convergence gate before
+      converging?
+    description: Score simulated A/B sessions in SimGym metrics and surface UX issues
+      from shopper traces
+    condition: null

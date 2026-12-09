@@ -16,6 +16,22 @@
       },
       "registered_skills": [],
       "installed_at": "2026-12-07T09:05:44.191213+00:00"
+    },
+    "rsi-ab": {
+      "version": "0.1.0",
+      "source": "local",
+      "manifest_hash": "sha256:a2a5e8cc1afb3ac42ecd7e5bc1ce8bbe1b58a93e9d6dde08f140f55c7a2bbe79",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.rsi-ab.init",
+          "speckit.rsi-ab.run",
+          "speckit.rsi-ab.gate"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-09T22:05:28.965676+00:00"
     }
   }
 }

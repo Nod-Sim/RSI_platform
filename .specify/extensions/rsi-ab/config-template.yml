@@ -1,0 +1,29 @@
+# Default settings for the rsi-ab Spec Kit extension.
+# Copied to .specify/extensions/rsi-ab/rsi-ab-config.yml when installed.
+defaults:
+  shop_id: "my-store"
+  shop_name: "My Storefront"
+  industry: "E-Commerce"
+  control_url: "http://localhost:4140"
+  treatment_url: "http://localhost:4152"
+
+  # Population defaults: traffic_grounded | cold_start | byop
+  population_mode: "cold_start"
+  paper_version: "v2_may"
+  n_agents: 60
+  segmentation_method: "kmeans"
+
+  # Runner defaults: claude_sdk | google_adk | structured_loop
+  runner: "claude_sdk"
+  backend: "claude_sdk"
+  model: "claude-haiku-5-5"
+  auth_mode: "oauth_subscription"
+  perception: "text"          # use "multimodal" for visual/layout UI changes
+  trials: 2
+  concurrency: 6
+  max_steps: 25
+
+  # Behavioral convergence gate thresholds
+  min_pairs: 60
+  max_error_rate: 0.10
+  max_failure_rate: 0.25

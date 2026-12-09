@@ -21,20 +21,20 @@ population:
 
 simulation:
   runner: "claude_sdk"
-  llm_profile: "claude_oauth"
-  perception: "multimodal"
+  llm_profile: "claude_haiku_oauth"
+  perception: "text"
   memory: "episodic_full"
   trials: 2
-  concurrency: 4
+  concurrency: 6
   max_steps: 25
   time_limit_s: 300
   loop_repeats: 3
   resume: true
 
 llm_profiles:
-  claude_oauth:
+  claude_haiku_oauth:
     backend: "claude_sdk"
-    model: "claude-sonnet-4-5"
+    model: "claude-haiku-5-5"
     auth_mode: "oauth_subscription"
     effort: "low"
     budget_usd: 0.0
