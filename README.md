@@ -66,9 +66,30 @@ rsi-ab validate configs/harbor_and_pine_google_adk.yaml
 rsi-ab run      configs/harbor_and_pine_google_adk.yaml
 
 # Or run individual stages:
-rsi-ab personas configs/simgym_v2_traffic_grounded.yaml
-rsi-ab simulate configs/simgym_v2_traffic_grounded.yaml
-rsi-ab eval     configs/simgym_v2_traffic_grounded.yaml
+rsi-ab ingest   configs/posthog_ab_example.yaml          # Stage 0: pull & pseudonymize events + human shifts
+rsi-ab personas configs/simgym_v2_traffic_grounded.yaml  # Stages 1-6: segmentation + personas
+rsi-ab simulate configs/simgym_v2_traffic_grounded.yaml  # Stage 7: live-browser A/B simulation
+rsi-ab eval     configs/simgym_v2_traffic_grounded.yaml  # Stage 8: paired stats & calibration
+```
+
+---
+
+## Analytics & Experimentation Connectors (Stage 0)
+
+Connect existing product analytics and A/B platforms read-only to pull **pseudonymized pre-experiment events** (into `sessions.csv` + `events.csv`) and **historical human A/B outcomes** (into `human_shifts.csv` for Stage 8 Sign Alignment / Pearson *r* calibration):
+
+| Platform (`connector.provider`) | Live API Support | Offline Export Support | Credentials Env Var |
+|---|---|---|---|
+| **PostHog** (`posthog`) | HogQL `/query/` + `/experiments/` | JSON, NDJSON, CSV | `POSTHOG_API_KEY` |
+| **Amplitude** (`amplitude`) | Export API `/api/2/export` (`.zip` / `.json.gz`) | `.zip`, `.gz`, JSON, NDJSON | `AMPLITUDE_API_KEY`, `AMPLITUDE_SECRET_KEY` |
+| **Mixpanel** (`mixpanel`) | Raw Export API `/api/2.0/export` (NDJSON) | JSON, NDJSON | `MIXPANEL_API_SECRET` |
+| **Statsig** (`statsig`) | Console API `/console/v1/experiments` + Pulse results | JSON, NDJSON | `STATSIG_CONSOLE_KEY` |
+| **Generic Export** (`file`) | Local files (Segment, GA4, warehouse dumps) | CSV, JSON, NDJSON | None |
+
+All connectors strip direct PII keys (`email`, `ip`, `phone`, `name`), apply deterministic HMAC-SHA256 pseudonymization (`RSI_AB_PSEUDONYM_SALT`), enforce the pre-experiment causal window (`[start_date, end_date)`), and sessionize automatically. See [`configs/posthog_ab_example.yaml`](configs/posthog_ab_example.yaml) or run standalone:
+
+```bash
+POSTHOG_API_KEY=phx_... rsi-ab ingest --provider posthog --project-id 12345 --end-date 2026-02-01 --out data/ingested
 ```
 
 ---

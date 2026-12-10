@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..config import ExperimentConfig
+from ..connectors import ingest_analytics
 from ..llm import build_llm_provider
 from .pipeline import MAY_PURCHASE_GUIDE, build_traffic_grounded_population, compose_prompt
 
@@ -110,13 +111,32 @@ def build_or_load_population(cfg: ExperimentConfig, out_dir: str | Path) -> list
     out.mkdir(parents=True, exist_ok=True)
     pop = cfg.population
 
-    if pop.mode == "traffic_grounded":
+    if pop.mode in ("traffic_grounded", "connector"):
+        resolved_cfg = cfg
+        if pop.mode == "connector":
+            if cfg.connector is None:
+                raise ValueError("population.mode='connector' requires top-level 'connector' configuration")
+            ingested_dir = out / "ingested"
+            sessions_csv = ingested_dir / "sessions.csv"
+            events_csv = ingested_dir / "events.csv"
+            if not (sessions_csv.exists() and events_csv.exists()):
+                res = ingest_analytics(cfg.connector, shop_id=cfg.target.shop_id, out_dir=ingested_dir)
+                sessions_csv, events_csv = res.sessions_path, res.events_path
+            resolved_pop = pop.model_copy(
+                update={
+                    "mode": "traffic_grounded",
+                    "sessions_path": str(sessions_csv),
+                    "events_path": str(events_csv),
+                }
+            )
+            resolved_cfg = cfg.model_copy(update={"population": resolved_pop})
+
         llm = (
             build_llm_provider(cfg.profile(pop.llm_profile), seed=cfg.seed, cache_dir=pop.llm_cache_dir)
             if pop.llm_profile
             else None
         )
-        agents, clusters, seg_meta = build_traffic_grounded_population(cfg, llm=llm)
+        agents, clusters, seg_meta = build_traffic_grounded_population(resolved_cfg, llm=llm)
         (out / "clusters.json").write_text(
             json.dumps({"segmentation": seg_meta, "clusters": clusters}, indent=1), encoding="utf-8"
         )

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .browser import DemoStorePair
 from .config import (
+    AnalyticsConnectorConfig,
     ColdStartConfig,
     ExperimentConfig,
     LLMProfileConfig,
@@ -16,8 +17,15 @@ from .config import (
     StoreTargetConfig,
     load_config,
 )
+from .connectors import ingest_analytics
 from .evaluation import evaluate_gate, render_gate_md
-from .orchestrator import run_evaluation_stage, run_experiment, run_personas_stage, run_simulation_stage
+from .orchestrator import (
+    run_evaluation_stage,
+    run_experiment,
+    run_ingest_stage,
+    run_personas_stage,
+    run_simulation_stage,
+)
 
 
 def _cmd_demo_run(args: argparse.Namespace) -> None:
@@ -71,6 +79,21 @@ def main() -> None:
         p = sub.add_parser(cmd_name, help=help_text)
         p.add_argument("config", help="Path to experiment YAML file")
 
+    p_ingest = sub.add_parser(
+        "ingest",
+        help="Run Stage 0 (ingest & pseudonymize pre-experiment events + human A/B outcomes from analytics platforms)",
+    )
+    p_ingest.add_argument("config", nargs="?", default=None, help="Optional experiment YAML with a 'connector:' block")
+    p_ingest.add_argument("--provider", choices=["posthog", "amplitude", "mixpanel", "statsig", "file"], default=None)
+    p_ingest.add_argument("--shop-id", default="default-shop")
+    p_ingest.add_argument("--host", default=None)
+    p_ingest.add_argument("--project-id", default=None)
+    p_ingest.add_argument("--events-export", default=None, help="Offline events file (.json/.jsonl/.csv/.zip/.gz)")
+    p_ingest.add_argument("--experiments-export", default=None, help="Offline experiments file (.json/.jsonl/.csv)")
+    p_ingest.add_argument("--start-date", default=None, help="Inclusive ISO start date")
+    p_ingest.add_argument("--end-date", default=None, help="Exclusive pre-experiment ISO cutoff date")
+    p_ingest.add_argument("--out", default=None, help="Output directory for sessions.csv, events.csv, human_shifts.csv")
+
     p_demo = sub.add_parser("demo-run", help="Run a free zero-spend end-to-end demo on the built-in 2-arm store")
     p_demo.add_argument("--agents", type=int, default=6)
     p_demo.add_argument("--out", default="runs/demo_smoke")
@@ -85,6 +108,25 @@ def main() -> None:
     p_gate.add_argument("--seed", type=int, default=0)
 
     args = parser.parse_args()
+    if args.command == "ingest":
+        if args.config:
+            cfg = load_config(args.config)
+            res = run_ingest_stage(cfg, out_dir=args.out)
+        else:
+            if not args.provider:
+                parser.error("ingest requires either a config YAML path or --provider")
+            conn_cfg = AnalyticsConnectorConfig(
+                provider=args.provider,
+                host=args.host,
+                project_id=args.project_id,
+                events_export_path=args.events_export,
+                experiments_export_path=args.experiments_export,
+                start_date=args.start_date,
+                end_date=args.end_date,
+            )
+            res = ingest_analytics(conn_cfg, shop_id=args.shop_id, out_dir=args.out or "data/ingested")
+        print(json.dumps(res.to_dict(), indent=2))
+        return
     if args.command == "demo-run":
         _cmd_demo_run(args)
         return

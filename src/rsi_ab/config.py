@@ -67,10 +67,106 @@ class ColdStartConfig(BaseModel):
     include_apparel_sizes: bool = False
 
 
+class EventMappingConfig(BaseModel):
+    """Maps raw analytics event names and property keys into canonical SimGym actions."""
+
+    view_events: list[str] = Field(
+        default_factory=lambda: [
+            "Product Viewed",
+            "product_viewed",
+            "view_item",
+            "viewed_product",
+            "product_view",
+        ]
+    )
+    search_events: list[str] = Field(
+        default_factory=lambda: [
+            "Products Searched",
+            "products_searched",
+            "search",
+            "product_search",
+            "site_search",
+        ]
+    )
+    a2c_events: list[str] = Field(
+        default_factory=lambda: [
+            "Product Added",
+            "product_added",
+            "add_to_cart",
+            "added_to_cart",
+            "cart_add",
+        ]
+    )
+    checkout_events: list[str] = Field(
+        default_factory=lambda: [
+            "Checkout Started",
+            "checkout_started",
+            "begin_checkout",
+            "started_checkout",
+        ]
+    )
+    purchase_events: list[str] = Field(
+        default_factory=lambda: [
+            "Order Completed",
+            "order_completed",
+            "purchase",
+            "completed_order",
+            "checkout_completed",
+        ]
+    )
+    product_url_regex: str = r"/products?/([^/?#]+)"
+    user_id_keys: list[str] = Field(
+        default_factory=lambda: ["distinct_id", "user_id", "amplitude_id", "buyer_id", "anonymous_id"]
+    )
+    session_id_keys: list[str] = Field(default_factory=lambda: ["$session_id", "session_id", "sessionId"])
+    item_id_keys: list[str] = Field(default_factory=lambda: ["product_id", "item_id", "sku", "id"])
+    title_keys: list[str] = Field(default_factory=lambda: ["name", "product_name", "title", "item_name"])
+    category_keys: list[str] = Field(
+        default_factory=lambda: ["category", "product_category", "item_category", "collection"]
+    )
+    price_keys: list[str] = Field(
+        default_factory=lambda: ["price", "value", "revenue", "amount", "order_value", "total"]
+    )
+    description_keys: list[str] = Field(default_factory=lambda: ["description", "product_description"])
+    url_keys: list[str] = Field(default_factory=lambda: ["$current_url", "url", "page_url", "$pathname", "path"])
+
+
+class AnalyticsConnectorConfig(BaseModel):
+    """Authorized read-only connector to product analytics & A/B testing platforms."""
+
+    provider: Literal["posthog", "amplitude", "mixpanel", "statsig", "file"] = "posthog"
+    # Optional offline export paths (reads locally with zero network/API keys)
+    events_export_path: str | None = None
+    experiments_export_path: str | None = None
+
+    # Live API settings (credentials are read from env vars, never stored in YAML)
+    host: str | None = None
+    project_id: str | None = None
+    api_key_env: str | None = None
+    api_secret_env: str | None = None
+
+    # Pre-experiment causal time window (ISO-8601 date or datetime)
+    start_date: str | None = None
+    end_date: str | None = None
+    max_events: int = Field(default=100_000, ge=1)
+
+    # Sessionization & pseudonymization
+    session_timeout_s: int = Field(default=1800, ge=60)
+    pseudonymize: bool = True
+    salt_env: str = "RSI_AB_PSEUDONYM_SALT"
+
+    # Historical experiment outcome ingestion (emits human_shifts.csv for Stage 8 calibration)
+    experiment_ids: list[str] = Field(default_factory=list)
+    fetch_experiments: bool = True
+
+    # Event/property schema mapping
+    mapping: EventMappingConfig = Field(default_factory=EventMappingConfig)
+
+
 class PopulationConfig(BaseModel):
     """Stages 1–6: How shopper personas and intents are constructed or loaded."""
 
-    mode: Literal["traffic_grounded", "cold_start", "byop"] = "traffic_grounded"
+    mode: Literal["traffic_grounded", "connector", "cold_start", "byop"] = "traffic_grounded"
     paper_version: Literal["v1_feb", "v2_may"] = "v2_may"
     n_agents: int = Field(default=60, ge=2)
 
@@ -171,6 +267,7 @@ class ExperimentConfig(BaseModel):
     seed: int = 42
     output_dir: str = "runs/default"
     target: StoreTargetConfig
+    connector: AnalyticsConnectorConfig | None = None
     population: PopulationConfig = Field(default_factory=PopulationConfig)
     simulation: SimulationConfig = Field(default_factory=SimulationConfig)
     evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
@@ -180,6 +277,8 @@ class ExperimentConfig(BaseModel):
 
     @model_validator(mode="after")
     def _validate_profile_refs(self) -> ExperimentConfig:
+        if self.population.mode == "connector" and self.connector is None:
+            raise ValueError("population.mode='connector' requires top-level 'connector' configuration")
         if self.simulation.llm_profile not in self.llm_profiles:
             raise ValueError(
                 f"simulation.llm_profile='{self.simulation.llm_profile}' not found in llm_profiles "

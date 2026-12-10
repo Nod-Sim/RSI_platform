@@ -8,10 +8,19 @@ from pathlib import Path
 from typing import Any
 
 from .config import ExperimentConfig
+from .connectors import IngestResult, ingest_analytics
 from .evaluation import evaluate_multi_shop, evaluate_single_ab, generate_report_md
 from .llm import build_llm_provider
 from .personas import build_or_load_population
 from .runners import build_agent_runner
+
+
+def run_ingest_stage(cfg: ExperimentConfig, out_dir: str | Path | None = None) -> IngestResult:
+    """Stage 0: Pull and pseudonymize pre-experiment events + historical A/B outcomes."""
+    if cfg.connector is None:
+        raise ValueError("ExperimentConfig has no 'connector' section configured")
+    target_dir = Path(out_dir) if out_dir is not None else Path(cfg.output_dir) / "ingested"
+    return ingest_analytics(cfg.connector, shop_id=cfg.target.shop_id, out_dir=target_dir)
 
 
 def run_personas_stage(cfg: ExperimentConfig) -> list[dict[str, Any]]:
@@ -41,10 +50,14 @@ def run_evaluation_stage(cfg: ExperimentConfig) -> dict[str, Any]:
     if not sessions_path.exists():
         raise FileNotFoundError(f"Expected simulation output at {sessions_path}; run simulation first.")
 
-    if cfg.evaluation.mode == "multi_shop" and cfg.evaluation.human_shifts_path:
+    human_shifts_path = cfg.evaluation.human_shifts_path
+    if not human_shifts_path and (out / "ingested" / "human_shifts.csv").exists():
+        human_shifts_path = str(out / "ingested" / "human_shifts.csv")
+
+    if cfg.evaluation.mode == "multi_shop" and human_shifts_path:
         stats_data = evaluate_multi_shop(
             [sessions_path],
-            cfg.evaluation.human_shifts_path,
+            human_shifts_path,
             target_cohort=cfg.evaluation.target_cohort,
             bootstrap_resamples=cfg.evaluation.bootstrap_resamples,
             seed=cfg.seed,
@@ -68,9 +81,11 @@ def run_evaluation_stage(cfg: ExperimentConfig) -> dict[str, Any]:
 
 
 def run_experiment(cfg: ExperimentConfig) -> dict[str, Any]:
-    """Run the complete config-driven pipeline (Stages 1–8) in one call."""
+    """Run the complete config-driven pipeline (Stages 0–8) in one call."""
     out = Path(cfg.output_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if cfg.connector is not None and not (out / "ingested" / "ingest_summary.json").exists():
+        run_ingest_stage(cfg, out / "ingested")
     agents = run_personas_stage(cfg)
     run_simulation_stage(cfg, agents=agents)
     return run_evaluation_stage(cfg)

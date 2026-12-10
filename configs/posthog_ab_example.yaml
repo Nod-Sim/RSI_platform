@@ -1,0 +1,68 @@
+# Example: Connect a real PostHog project to run traffic-grounded SimGym A/B simulations.
+# Set POSTHOG_API_KEY in your environment (read-only personal API key with query + experiment read scopes),
+# fill in your project_id and staging control/treatment URLs, then run:
+#   rsi-ab ingest configs/posthog_ab_example.yaml
+#   rsi-ab run configs/posthog_ab_example.yaml
+name: "posthog-traffic-grounded-ab"
+seed: 42
+output_dir: "runs/posthog_ab"
+
+target:
+  shop_id: "my-store"
+  shop_name: "My Store"
+  industry: "Apparel"
+  control_url: "https://staging-control.example.com"
+  treatment_url: "https://staging-treatment.example.com"
+
+connector:
+  provider: "posthog"
+  host: "https://us.posthog.com"
+  project_id: "12345"
+  api_key_env: "POSTHOG_API_KEY"
+  # Pre-experiment causal window (strictly BEFORE experiment launch)
+  start_date: "2026-01-01"
+  end_date: "2026-02-01"
+  max_events: 50000
+  session_timeout_s: 1800
+  pseudonymize: true
+  fetch_experiments: true
+  mapping:
+    view_events: ["Product Viewed", "product_viewed", "view_item"]
+    search_events: ["Products Searched", "search"]
+    a2c_events: ["Product Added", "add_to_cart"]
+    checkout_events: ["Checkout Started", "begin_checkout"]
+    purchase_events: ["Order Completed", "purchase"]
+
+population:
+  mode: "connector"
+  paper_version: "v2_may"
+  n_agents: 60
+  segmentation:
+    method: "kmeans"
+    k: 5
+    scaling: "zscore"
+
+simulation:
+  runner: "claude_sdk"
+  llm_profile: "claude_haiku_oauth"
+  perception: "multimodal"
+  memory: "episodic_full"
+  trials: 2
+  concurrency: 6
+  max_steps: 25
+  time_limit_s: 300
+  loop_repeats: 3
+  resume: true
+
+llm_profiles:
+  claude_haiku_oauth:
+    backend: "claude_sdk"
+    model: "claude-haiku-5-5"
+    auth_mode: "oauth_subscription"
+    effort: "low"
+    budget_usd: 0.0
+
+evaluation:
+  mode: "single_ab"
+  bootstrap_resamples: 10000
+  write_report_md: true
