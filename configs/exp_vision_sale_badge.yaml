@@ -1,0 +1,46 @@
+# Full 60x2 multimodal vision A/B experiment on Harbor & Pine `sale-badge` (claude-haiku-5-5, OAuth subscription).
+# Control (4140):   SHOP_VARIANTS=no-popups,fit-info
+# Treatment (4158): SHOP_VARIANTS=no-popups,fit-info,sale-badge
+name: "exp-vision-sale-badge-haiku"
+seed: 42
+output_dir: "runs/exp_vision_sale_badge"
+
+target:
+  shop_id: "harbor-and-pine"
+  shop_name: "Harbor & Pine"
+  industry: "Apparel"
+  control_url: "http://127.0.0.1:4140"
+  treatment_url: "http://127.0.0.1:4158"
+
+population:
+  mode: "cold_start"
+  paper_version: "v2_may"
+  n_agents: 60
+  cold_start:
+    categories: ["hoodies and sweatshirts", "t-shirts", "jeans", "joggers or sweatpants", "jackets"]
+    include_apparel_sizes: true
+
+simulation:
+  runner: "claude_sdk"
+  llm_profile: "claude_haiku_oauth"
+  perception: "multimodal"
+  memory: "episodic_full"
+  trials: 2
+  concurrency: 6
+  max_steps: 25
+  time_limit_s: 300
+  loop_repeats: 3
+  resume: true
+
+llm_profiles:
+  claude_haiku_oauth:
+    backend: "claude_sdk"
+    model: "claude-haiku-5-5"
+    auth_mode: "oauth_subscription"
+    effort: "low"
+    budget_usd: 0.0
+
+evaluation:
+  mode: "single_ab"
+  bootstrap_resamples: 10000
+  write_report_md: true
